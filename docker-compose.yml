@@ -1,0 +1,42 @@
+# Orquesta los tres servicios para probar todo junto en local:
+#   docker compose up --build
+# Luego abre http://localhost:3000
+#
+# Flujo: navegador -> frontend (Next.js, :3000) -> proxy -> backend (FastAPI, :8000) -> PostgreSQL
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ciber
+      POSTGRES_PASSWORD: ciber
+      POSTGRES_DB: ciber
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ciber"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: "postgresql://ciber:ciber@db:5432/ciber"
+      # AI_API_KEY: "tu-clave"   # opcional; sin ella, tutor y evaluación van en modo stub
+      ENVIRONMENT: "development"
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: "http://backend:8000"   # nombre del servicio en la red de compose
+      PORT: "8080"
+    ports:
+      - "3000:8080"
+    depends_on:
+      - backend
